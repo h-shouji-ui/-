@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>指導記録システム</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --paper: #f8f5f0;
+    --red: #c0392b;
+    --red-light: #e74c3c;
+    --gold: #c9a84c;
+    --gold-light: #f0d080;
+    --gray: #7f8c8d;
+    --white: #ffffff;
+    --border: #d4c9b8;
+    --shadow: 0 2px 12px rgba(26,26,46,0.10);
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: 'Noto Sans JP', sans-serif; min-height: 100vh; }
+
+  header { background: var(--ink); color: var(--white); position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; max-width: 1100px; margin: 0 auto; gap: 10px; }
+  .header-title { font-family: 'Noto Serif JP', serif; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.1em; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .header-title::before { content: ''; display: inline-block; width: 4px; height: 18px; background: var(--gold); border-radius: 2px; }
+  .header-badge { background: rgba(201,168,76,0.18); color: var(--gold); border: 1px solid rgba(201,168,76,0.4); border-radius: 100px; padding: 2px 10px; font-size: 0.7rem; font-weight: 700; }
+
+  .name-bar { background: #2c3e50; padding: 7px 20px; }
+  .name-bar-inner { display: flex; align-items: center; gap: 10px; max-width: 1100px; margin: 0 auto; justify-content: flex-end; }
+  .name-bar label { font-size: 0.75rem; color: rgba(255,255,255,0.6); white-space: nowrap; }
+  .name-bar input { border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: var(--white); border-radius: 6px; padding: 5px 10px; font-family: 'Noto Sans JP', sans-serif; font-size: 0.82rem; width: 150px; outline: none; }
+  .name-bar input:focus { border-color: var(--gold); }
+  .name-bar input::placeholder { color: rgba(255,255,255,0.3); }
+
+  .btn { border: none; border-radius: var(--radius); padding: 8px 16px; font-family: 'Noto Sans JP', sans-serif; font-size: 0.83rem; font-weight: 500; cursor: pointer; transition: all 0.18s; letter-spacing: 0.03em; white-space: nowrap; }
+  .btn-primary { background: var(--gold); color: var(--ink); }
+  .btn-primary:hover { background: var(--gold-light); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-danger { background: var(--red); color: var(--white); }
+  .btn-danger:hover { background: var(--red-light); }
+  .btn-ghost { background: transparent; color: var(--white); border: 1px solid rgba(255,255,255,0.3); }
+  .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+  .btn-outline { background: transparent; color: var(--ink); border: 1.5px solid var(--border); }
+  .btn-outline:hover { border-color: var(--gold); background: rgba(201,168,76,0.06); }
+  .btn-sm { padding: 5px 11px; font-size: 0.77rem; }
+
+  .tabs-wrap { background: var(--white); border-bottom: 2px solid var(--border); position: sticky; top: 83px; z-index: 90; box-shadow: var(--shadow); }
+  .tabs { display: flex; max-width: 1100px; margin: 0 auto; padding: 0 20px; overflow-x: auto; }
+  .tab { padding: 11px 18px; font-size: 0.86rem; font-weight: 500; color: var(--gray); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.18s; white-space: nowrap; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--red); border-bottom-color: var(--red); font-weight: 700; }
+
+  .content { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* 初期設定モーダル */
+  .setup-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 2000; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
+  .setup-overlay.open { display: flex; }
+  .setup-modal { background: var(--white); border-radius: 14px; width: 100%; max-width: 420px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.4); animation: modalIn 0.25s ease; }
+  @keyframes modalIn { from { opacity:0; transform:translateY(24px) scale(0.96); } to { opacity:1; transform:none; } }
+  .setup-header { background: var(--ink); padding: 20px 24px; }
+  .setup-header h2 { font-family: 'Noto Serif JP', serif; font-size: 1.1rem; color: var(--white); font-weight: 700; margin-bottom: 4px; }
+  .setup-header p { font-size: 0.8rem; color: rgba(255,255,255,0.6); }
+  .setup-body { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+  .setup-body label { font-size: 0.8rem; font-weight: 700; color: var(--gray); letter-spacing: 0.06em; display: block; margin-bottom: 6px; }
+  .setup-body input { width: 100%; border: 1.5px solid var(--border); border-radius: var(--radius); padding: 11px 14px; font-family: 'Noto Sans JP', sans-serif; font-size: 0.95rem; outline: none; background: var(--paper); }
+  .setup-body input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,168,76,0.15); }
+  .setup-note { font-size: 0.78rem; color: var(--gray); background: #f0ece6; border-radius: 6px; padding: 10px 14px; line-height: 1.6; }
+
+  .loading-overlay { display: flex; align-items: center; justify-content: center; padding: 60px 20px; flex-direction: column; gap: 14px; }
+  .spinner { width: 34px; height: 34px; border: 3px solid var(--border); border-top-color: var(--gold); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 0.86rem; color: var(--gray); }
+
+  .list-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
+  .list-title { font-family: 'Noto Serif JP', serif; font-size: 1.05rem; font-weight: 700; }
+  .record-count { font-size: 0.8rem; color: var(--gray); margin-top: 2px; }
+  .list-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sync-info { font-size: 0.75rem; color: var(--gray); display: flex; align-items: center; gap: 5px; }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #27ae60; flex-shrink: 0; }
+  .sync-dot.loading { background: var(--gold); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .shared-notice { background: #fff8e1; border: 1px solid #ffe082; border-radius: var(--radius); padding: 9px 14px; font-size: 0.79rem; color: #5d4e00; display: flex; align-items: flex-start; gap: 7px; margin-bottom: 14px; line-height: 1.5; }
+
+  .table-wrap { overflow-x: auto; border-radius: var(--radius); box-shadow: var(--shadow); }
+  .records-table { width: 100%; border-collapse: collapse; background: var(--white); min-width: 540px; }
+  .records-table thead { background: var(--ink); color: var(--white); }
+  .records-table th { padding: 11px 14px; font-size: 0.8rem; font-weight: 500; letter-spacing: 0.07em; text-align: left; white-space: nowrap; }
+  .records-table tbody tr { border-bottom: 1px solid var(--border); transition: background 0.12s; cursor: pointer; }
+  .records-table tbody tr:hover { background: rgba(201,168,76,0.07); }
+  .records-table td { padding: 10px 14px; font-size: 0.86rem; }
+  .check-pills { display: flex; flex-wrap: wrap; gap: 3px; }
+  .pill { background: #e8f5e9; color: #2e7d32; border-radius: 100px; padding: 2px 8px; font-size: 0.71rem; font-weight: 500; }
+  .pill.miss { background: #fce4ec; color: #c62828; }
+  .author-tag { display: inline-flex; align-items: center; background: var(--paper); border: 1px solid var(--border); border-radius: 100px; padding: 2px 9px; font-size: 0.74rem; color: var(--gray); }
+  .empty-state { text-align: center; padding: 50px 20px; color: var(--gray); }
+  .empty-state .icon { font-size: 2.8rem; margin-bottom: 12px; }
+
+  .form-card { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; margin-bottom: 16px; }
+  .form-card-header { background: var(--ink); color: var(--white); padding: 12px 20px; font-family: 'Noto Serif JP', serif; font-size: 0.9rem; font-weight: 700; letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px; }
+  .form-card-body { padding: 18px 20px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 0.77rem; font-weight: 700; color: var(--gray); letter-spacing: 0.07em; }
+  .form-group input, .form-group textarea { border: 1.5px solid var(--border); border-radius: var(--radius); padding: 9px 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 0.9rem; color: var(--ink); background: var(--paper); outline: none; transition: border-color 0.18s, box-shadow 0.18s; }
+  .form-group input:focus, .form-group textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,168,76,0.15); }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+
+  .check-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .check-item { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .check-label { font-size: 0.74rem; color: var(--ink); text-align: center; line-height: 1.4; min-height: 32px; display: flex; align-items: center; justify-content: center; }
+  .check-toggle { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--border); background: var(--paper); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.18s; user-select: none; }
+  .check-toggle:hover { border-color: var(--gold); transform: scale(1.08); }
+  .check-toggle.checked { background: var(--ink); border-color: var(--ink); box-shadow: 0 2px 8px rgba(26,26,46,0.25); }
+  .check-toggle.checked::after { content: '✓'; color: var(--gold); font-weight: 700; }
+  .check-toggle:not(.checked)::after { content: '○'; color: var(--border); }
+  .check-label-link { font-size: 0.74rem; color: var(--red); text-align: center; line-height: 1.4; min-height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 700; padding: 2px 3px; border-radius: 4px; transition: background 0.15s; }
+  .check-label-link:hover { background: rgba(192,57,43,0.08); text-decoration: underline; }
+
+  .section-divider { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+  .form-footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 18px; flex-wrap: wrap; }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(3px); padding: 16px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--white); border-radius: 12px; width: 100%; max-width: 800px; max-height: 88vh; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.4); display: flex; flex-direction: column; animation: modalIn 0.22s ease; }
+  .modal-header { background: var(--ink); color: var(--white); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .modal-title { font-family: 'Noto Serif JP', serif; font-size: 0.92rem; font-weight: 700; }
+  .modal-close { background: none; border: none; color: var(--white); font-size: 1.4rem; cursor: pointer; opacity: 0.7; transition: opacity 0.15s; padding: 0 4px; }
+  .modal-close:hover { opacity: 1; }
+  .modal-body { flex: 1; overflow: auto; }
+  .modal-body iframe { width: 100%; height: 460px; border: none; display: block; }
+  .modal-body .embed-info { padding: 12px 20px; font-size: 0.83rem; color: var(--gray); background: var(--white); border-top: 1px solid var(--border); }
+  .modal-body .embed-info a { color: var(--red); font-weight: 700; }
+
+  .resource-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .resource-card { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; cursor: pointer; transition: transform 0.18s, box-shadow 0.18s; }
+  .resource-card:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(26,26,46,0.15); }
+  .resource-card-body { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 18px; }
+  .resource-icon { width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+
+  .error-bar { background: #fce4ec; border: 1px solid #ef9a9a; border-radius: var(--radius); padding: 10px 16px; font-size: 0.82rem; color: #c62828; margin-bottom: 14px; display: none; }
+  .error-bar.show { display: block; }
+
+  .toast { position: fixed; bottom: 24px; right: 16px; left: 16px; max-width: 360px; margin: 0 auto; background: var(--ink); color: var(--white); padding: 12px 18px; border-radius: var(--radius); font-size: 0.86rem; box-shadow: 0 4px 20px rgba(0,0,0,0.3); z-index: 9999; transform: translateY(90px); opacity: 0; transition: all 0.25s; display: flex; align-items: center; gap: 8px; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success::before { content: '✓'; color: var(--gold); font-weight: 700; }
+  .toast.error-toast::before { content: '!'; color: #e74c3c; font-weight: 700; }
+
+  @media (max-width: 600px) {
+    .form-row { grid-template-columns: 1fr; }
+    .check-grid { grid-template-columns: repeat(3, 1fr); }
+    .resource-grid { grid-template-columns: 1fr; }
+    .header-title { font-size: 0.95rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 初回名前入力モーダル -->
+<div class="setup-overlay" id="setup-overlay">
+  <div class="setup-modal">
+    <div class="setup-header">
+      <h2>指導記録システムへようこそ</h2>
+      <p>初回のみ以下を設定してください</p>
+    </div>
+    <div class="setup-body">
+      <div>
+        <label>あなたの名前（入力者として記録されます）</label>
+        <input type="text" id="setup-name" placeholder="例：山田 太郎">
+      </div>
+      <div class="setup-note">
+        ⚠️ 入力したデータはこのアプリを使う<strong>全員で共有</strong>されます。<br>
+        名前は端末に保存され、次回から自動で入力されます。
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:12px" onclick="completeSetup()">はじめる</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="header-inner">
+    <div class="header-title">
+      指導記録<span class="header-badge">共有</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:0.78rem;color:rgba(255,255,255,0.55)">👤</span>
+      <span id="display-username" style="font-size:0.82rem;color:var(--gold);font-weight:700">未設定</span>
+      <button class="btn btn-ghost btn-sm" onclick="newRecord()">＋ 新規</button>
+    </div>
+  </div>
+  <div class="name-bar">
+    <div class="name-bar-inner">
+      <label>名前を変更：</label>
+      <input type="text" id="username-input" placeholder="氏名" oninput="updateUsername(this.value)">
+    </div>
+  </div>
+</header>
+
+<div class="tabs-wrap">
+  <div class="tabs">
+    <div class="tab active" data-page="list" onclick="showTab('list')">記録一覧</div>
+    <div class="tab" data-page="form" onclick="showTab('form')">記録入力</div>
+    <div class="tab" data-page="resources" onclick="showTab('resources')">参考資料</div>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- 一覧 -->
+  <div class="page active" id="page-list">
+    <div class="list-header">
+      <div>
+        <div class="list-title">指導記録一覧</div>
+        <div class="record-count" id="record-count">読み込み中…</div>
+      </div>
+      <div class="list-actions">
+        <div class="sync-info"><span class="sync-dot" id="sync-dot"></span><span id="sync-text">Googleスプレッドシートと同期中</span></div>
+        <button class="btn btn-outline btn-sm" onclick="loadRecords()">🔄 更新</button>
+        <button class="btn btn-outline btn-sm" onclick="exportCSV()">CSV</button>
+      </div>
+    </div>
+    <div class="shared-notice">📊 データはGoogleスプレッドシートに保存されています。他の方が入力した内容は「🔄 更新」で反映されます。</div>
+    <div class="error-bar" id="error-bar"></div>
+    <div id="records-container">
+      <div class="loading-overlay"><div class="spinner"></div><div class="loading-text">データを読み込んでいます…</div></div>
+    </div>
+  </div>
+
+  <!-- フォーム -->
+  <div class="page" id="page-form">
+    <input type="hidden" id="edit-id">
+    <div class="error-bar" id="form-error-bar"></div>
+
+    <div class="form-card">
+      <div class="form-card-header">📝 基本情報</div>
+      <div class="form-card-body">
+        <div class="form-row">
+          <div class="form-group"><label>日付</label><input type="date" id="f-date"></div>
+          <div class="form-group"><label>同行者</label><input type="text" id="f-companion" placeholder="同行した方の氏名"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-card-header">✅ 基本行動</div>
+      <div class="form-card-body">
+        <div class="check-grid">
+          <div class="check-item"><span class="check-label">挨拶</span><div class="check-toggle" id="c-greet" onclick="toggleCheck('greet')"></div></div>
+          <div class="check-item"><span class="check-label">身だしなみ</span><div class="check-toggle" id="c-appear" onclick="toggleCheck('appear')"></div></div>
+          <div class="check-item"><span class="check-label">清掃</span><div class="check-toggle" id="c-clean" onclick="toggleCheck('clean')"></div></div>
+          <div class="check-item"><a class="check-label-link" onclick="openModal('kokorozashi')">「志」の大切さ 🎬</a><div class="check-toggle" id="c-kokoro" onclick="toggleCheck('kokoro')"></div></div>
+          <div class="check-item"><a class="check-label-link" onclick="openModal('credo')">クレドカード 📄</a><div class="check-toggle" id="c-credo" onclick="toggleCheck('credo')"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-card-header">📄 書類関連　習得状況</div>
+      <div class="form-card-body">
+        <div class="check-grid">
+          <div class="check-item"><span class="check-label">マニュフェスト（紙）</span><div class="check-toggle" id="c-mani1" onclick="toggleCheck('mani1')"></div></div>
+          <div class="check-item"><span class="check-label">マニュフェスト（電）</span><div class="check-toggle" id="c-mani2" onclick="toggleCheck('mani2')"></div></div>
+          <div class="check-item"><span class="check-label">フロン工程表</span><div class="check-toggle" id="c-furon" onclick="toggleCheck('furon')"></div></div>
+          <div class="check-item"><span class="check-label">家電リサイクル券</span><div class="check-toggle" id="c-kaden" onclick="toggleCheck('kaden')"></div></div>
+          <div class="check-item"><span class="check-label">機密伝票</span><div class="check-toggle" id="c-kimitsu" onclick="toggleCheck('kimitsu')"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-card-header">🚛 車輛関連　取得状況</div>
+      <div class="form-card-body">
+        <div class="check-grid">
+          <div class="check-item"><span class="check-label">平ボデー</span><div class="check-toggle" id="c-hira" onclick="toggleCheck('hira')"></div></div>
+          <div class="check-item"><span class="check-label">ウイング</span><div class="check-toggle" id="c-wing" onclick="toggleCheck('wing')"></div></div>
+          <div class="check-item"><span class="check-label">クレーン</span><div class="check-toggle" id="c-crane" onclick="toggleCheck('crane')"></div></div>
+          <div class="check-item"><span class="check-label">アームロール</span><div class="check-toggle" id="c-arm" onclick="toggleCheck('arm')"></div></div>
+          <div class="check-item"><span class="check-label">リフト</span><div class="check-toggle" id="c-lift" onclick="toggleCheck('lift')"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-card-header">🏭 荷下ろし先　習得状況</div>
+      <div class="form-card-body">
+        <div class="check-grid">
+          <div class="check-item"><span class="check-label">自社</span><div class="check-toggle" id="c-jisha" onclick="toggleCheck('jisha')"></div></div>
+          <div class="check-item"><span class="check-label">鈴木工業</span><div class="check-toggle" id="c-suzuki" onclick="toggleCheck('suzuki')"></div></div>
+          <div class="check-item"><span class="check-label">青南商事</span><div class="check-toggle" id="c-seinan" onclick="toggleCheck('seinan')"></div></div>
+          <div class="check-item"><span class="check-label">唱和羽前</span><div class="check-toggle" id="c-showazen" onclick="toggleCheck('showazen')"></div></div>
+          <div class="check-item"><span class="check-label">イーストコア</span><div class="check-toggle" id="c-east" onclick="toggleCheck('east')"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-card-header">💬 指導内容</div>
+      <div class="form-card-body">
+        <div class="form-group"><textarea id="f-guidance" placeholder="指導した内容を入力してください" rows="5"></textarea></div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-card-header">🔁 次回同行者への引継ぎ事項</div>
+      <div class="form-card-body">
+        <div class="form-group"><textarea id="f-handover" placeholder="引継ぎ事項を入力してください" rows="4"></textarea></div>
+        <hr class="section-divider">
+        <div class="form-group" style="max-width:240px">
+          <label>担当者名</label>
+          <input type="text" id="f-staff" placeholder="担当者氏名">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-footer">
+      <button class="btn btn-outline" onclick="cancelForm()">キャンセル</button>
+      <button class="btn btn-danger" id="delete-btn" style="display:none" onclick="deleteRecord()">削除</button>
+      <button class="btn btn-primary" id="save-btn" onclick="saveRecord()">💾 保存する</button>
+    </div>
+  </div>
+
+  <!-- 参考資料 -->
+  <div class="page" id="page-resources">
+    <div style="margin-bottom:18px">
+      <div style="font-family:'Noto Serif JP',serif;font-size:1.05rem;font-weight:700;margin-bottom:5px">参考資料</div>
+      <p style="font-size:0.86rem;color:var(--gray)">基本行動の学習に活用してください。</p>
+    </div>
+    <div class="resource-grid">
+      <div class="resource-card" onclick="openModal('kokorozashi')">
+        <div class="form-card-header" style="background:#2c3e50">🎬「志」の大切さ</div>
+        <div class="resource-card-body">
+          <div class="resource-icon" style="background:#e8f0fe">▶️</div>
+          <p style="font-size:0.84rem;color:var(--gray);text-align:center;line-height:1.7">「三人目のレンガ職人」の動画。<br>仕事への姿勢・志の大切さを学べます。</p>
+          <button class="btn btn-primary" style="width:100%">動画を見る</button>
+        </div>
+      </div>
+      <div class="resource-card" onclick="openModal('credo')">
+        <div class="form-card-header" style="background:#7f1d1d">📋 クレドカード</div>
+        <div class="resource-card-body">
+          <div class="resource-icon" style="background:#fef2f2">📋</div>
+          <p style="font-size:0.84rem;color:var(--gray);text-align:center;line-height:1.7">会社のクレドカード（行動指針）PDF。<br>内容を確認して行動に活かしましょう。</p>
+          <button class="btn btn-danger" style="width:100%">PDFを見る</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<!-- モーダル: 志 -->
+<div class="modal-overlay" id="modal-kokorozashi">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">🎬「志」の大切さ ─ 三人目のレンガ職人</div>
+      <button class="modal-close" onclick="closeModal('kokorozashi')">×</button>
+    </div>
+    <div class="modal-body">
+      <iframe src="https://www.youtube.com/embed/F_KU4DpKoU8?rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      <div class="embed-info">動画が表示されない場合は <a href="https://www.youtube.com/watch?v=F_KU4DpKoU8" target="_blank">こちら（YouTube）</a> でご覧ください。</div>
+    </div>
+  </div>
+</div>
+
+<!-- モーダル: クレド -->
+<div class="modal-overlay" id="modal-credo">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📋 クレドカード</div>
+      <button class="modal-close" onclick="closeModal('credo')">×</button>
+    </div>
+    <div class="modal-body">
+      <iframe src="https://kk-saikoh.co.jp/cms/wp-content/uploads/2022/11/5757e30288ebcd1aad1252ac80b700e0.pdf"></iframe>
+      <div class="embed-info">PDFが表示されない場合は <a href="https://kk-saikoh.co.jp/cms/wp-content/uploads/2022/11/5757e30288ebcd1aad1252ac80b700e0.pdf" target="_blank">こちら</a> でご覧ください。</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  ▼▼▼  GASデプロイURLをここに貼り付けてください  ▼▼▼
+// ══════════════════════════════════════════════════════════
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFqgFjUsayK_TjtdIJhK9gqfC9otkwvTNAXnt88Pkl1k5yYnJbWP78gjXLIgj27OSB/exec";
+// 例: "https://script.google.com/macros/s/AKfy.../exec"
+// ══════════════════════════════════════════════════════════
+
+const CHECKS = ['greet','appear','clean','kokoro','credo','mani1','mani2','furon','kaden','kimitsu','hira','wing','crane','arm','lift','jisha','suzuki','seinan','showazen','east'];
+const CHECK_LABELS = {
+  greet:'挨拶', appear:'身だしなみ', clean:'清掃', kokoro:'志の大切さ', credo:'クレドカード',
+  mani1:'マニュフェスト（紙）', mani2:'マニュフェスト（電）', furon:'フロン工程表', kaden:'家電リサイクル券', kimitsu:'機密伝票',
+  hira:'平ボデー', wing:'ウイング', crane:'クレーン', arm:'アームロール', lift:'リフト',
+  jisha:'自社', suzuki:'鈴木工業', seinan:'青南商事', showazen:'唱和羽前', east:'イーストコア'
+};
+
+// ══════════════════════════════════════════════════════════
+//  GAS API 通信層
+// ══════════════════════════════════════════════════════════
+
+/**
+ * 全件取得：JSONP方式でCORSを回避
+ * GASが callback(json) 形式で返してくる
+ */
+function gasGetAll() {
+  return new Promise(function(resolve, reject) {
+    var cbName = '_gasCallback_' + Date.now();
+    var script  = document.createElement('script');
+
+    var timer = setTimeout(function() {
+      cleanup();
+      reject(new Error('タイムアウト：GAS APIからの応答がありませんでした'));
+    }, 15000);
+
+    window[cbName] = function(data) {
+      cleanup();
+      if (data && data.status === 'ok') {
+        resolve(data.records || []);
+      } else {
+        reject(new Error(data ? data.message : '不明なエラー'));
+      }
+    };
+
+    function cleanup() {
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+
+    script.onerror = function() { cleanup(); reject(new Error('スクリプト読み込みエラー')); };
+    script.src = GAS_API_URL + '?action=getAll&callback=' + cbName + '&_=' + Date.now();
+    document.head.appendChild(script);
+  });
+}
+
+/**
+ * 追加・更新：no-cors fetch でPOST（レスポンスは受け取れないが書き込みは成功する）
+ * 送信後に gasGetAll() で最新データを再取得して反映する
+ */
+function gasUpsert(record) {
+  return fetch(GAS_API_URL, {
+    method: 'POST',
+    mode: 'no-cors',          // CORSプリフライトを回避
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'upsert', record: record })
+  });
+}
+
+/**
+ * 削除：no-cors fetch でPOST
+ */
+function gasDelete(id) {
+  return fetch(GAS_API_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'delete', id: id })
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  ユーザー名
+// ══════════════════════════════════════════════════════════
+let currentUser = localStorage.getItem('shido-username') || '';
+
+function updateUsername(val) {
+  currentUser = val.trim();
+  localStorage.setItem('shido-username', currentUser);
+  document.getElementById('display-username').textContent = currentUser || '未設定';
+}
+
+function completeSetup() {
+  var name = document.getElementById('setup-name').value.trim();
+  if (!name) { document.getElementById('setup-name').focus(); return; }
+  currentUser = name;
+  localStorage.setItem('shido-username', name);
+  document.getElementById('display-username').textContent = name;
+  document.getElementById('username-input').value = name;
+  document.getElementById('setup-overlay').classList.remove('open');
+  loadRecords();
+}
+
+// ══════════════════════════════════════════════════════════
+//  データ読み込み
+// ══════════════════════════════════════════════════════════
+var records = [];
+
+function setSyncing(on) {
+  document.getElementById('sync-dot').className = 'sync-dot' + (on ? ' loading' : '');
+  document.getElementById('sync-text').textContent = on ? '同期中…' : 'Googleスプレッドシートと同期中';
+}
+
+async function loadRecords() {
+  setSyncing(true);
+  showError('error-bar', '');
+  document.getElementById('records-container').innerHTML =
+    '<div class="loading-overlay"><div class="spinner"></div><div class="loading-text">Googleスプレッドシートからデータを取得中…</div></div>';
+
+  if (!GAS_API_URL || GAS_API_URL.startsWith('ここに')) {
+    setSyncing(false);
+    showError('error-bar', '⚠️ GAS_API_URL が設定されていません。index.html の先頭にあるGASデプロイURLを設定してください。');
+    renderList();
+    return;
+  }
+
+  try {
+    records = await gasGetAll();
+  } catch (e) {
+    setSyncing(false);
+    showError('error-bar', '❌ データの取得に失敗しました：' + e.message + '　「🔄 更新」を再度押してください。');
+    renderList();
+    return;
+  }
+  setSyncing(false);
+  renderList();
+}
+
+// ══════════════════════════════════════════════════════════
+//  ページ切替
+// ══════════════════════════════════════════════════════════
+function showTab(page) {
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+  document.getElementById('page-' + page).classList.add('active');
+  var tab = document.querySelector('.tab[data-page="' + page + '"]');
+  if (tab) tab.classList.add('active');
+  if (page === 'list') loadRecords();
+}
+
+// ══════════════════════════════════════════════════════════
+//  チェック操作
+// ══════════════════════════════════════════════════════════
+var checkState = {};
+function toggleCheck(key) {
+  checkState[key] = !checkState[key];
+  var el = document.getElementById('c-' + key);
+  if (el) el.classList.toggle('checked', checkState[key]);
+}
+function resetChecks() {
+  checkState = {};
+  CHECKS.forEach(function(k){ checkState[k] = false; var el = document.getElementById('c-'+k); if(el) el.classList.remove('checked'); });
+}
+function loadChecks(data) {
+  CHECKS.forEach(function(k){
+    checkState[k] = !!data[k];
+    var el = document.getElementById('c-'+k);
+    if (el) el.classList.toggle('checked', checkState[k]);
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  フォーム操作
+// ══════════════════════════════════════════════════════════
+function newRecord() {
+  document.getElementById('edit-id').value = '';
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('f-companion').value = '';
+  document.getElementById('f-guidance').value = '';
+  document.getElementById('f-handover').value = '';
+  document.getElementById('f-staff').value = currentUser;
+  document.getElementById('delete-btn').style.display = 'none';
+  document.getElementById('save-btn').textContent = '💾 保存する';
+  showError('form-error-bar', '');
+  resetChecks();
+  showTab('form');
+}
+
+function editRecord(id) {
+  var rec = records.find(function(r){ return r.id === id; });
+  if (!rec) return;
+  document.getElementById('edit-id').value = id;
+  document.getElementById('f-date').value = rec.date || '';
+  document.getElementById('f-companion').value = rec.companion || '';
+  document.getElementById('f-guidance').value = rec.guidance || '';
+  document.getElementById('f-handover').value = rec.handover || '';
+  document.getElementById('f-staff').value = rec.staff || '';
+  document.getElementById('delete-btn').style.display = 'inline-flex';
+  document.getElementById('save-btn').textContent = '💾 変更を保存';
+  showError('form-error-bar', '');
+  loadChecks(rec);
+  showTab('form');
+}
+
+function cancelForm() { showTab('list'); }
+
+async function saveRecord() {
+  var btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  btn.textContent = '保存中…';
+  showError('form-error-bar', '');
+
+  var id = document.getElementById('edit-id').value || String(Date.now());
+  var rec = {
+    id:        id,
+    date:      document.getElementById('f-date').value,
+    companion: document.getElementById('f-companion').value,
+    guidance:  document.getElementById('f-guidance').value,
+    handover:  document.getElementById('f-handover').value,
+    staff:     document.getElementById('f-staff').value,
+    author:    currentUser || '不明',
+    savedAt:   new Date().toISOString()
+  };
+  CHECKS.forEach(function(k){ rec[k] = !!checkState[k]; });
+
+  var isEdit = document.getElementById('edit-id').value !== '';
+
+  try {
+    await gasUpsert(rec);
+    // no-cors のためレスポンス本体は読めないが書き込みは完了している
+    // 少し待ってから再取得（GASの実行完了を待つため）
+    await new Promise(function(r){ setTimeout(r, 1200); });
+    records = await gasGetAll();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = isEdit ? '💾 変更を保存' : '💾 保存する';
+    showError('form-error-bar', '❌ 保存に失敗しました：' + e.message);
+    return;
+  }
+
+  btn.disabled = false;
+  btn.textContent = isEdit ? '💾 変更を保存' : '💾 保存する';
+  showToast('保存しました ✓');
+  showTab('list');
+}
+
+async function deleteRecord() {
+  var id = document.getElementById('edit-id').value;
+  if (!id || !confirm('この記録を削除しますか？\nGoogleスプレッドシートから削除されます。')) return;
+
+  try {
+    await gasDelete(id);
+    await new Promise(function(r){ setTimeout(r, 1200); });
+    records = await gasGetAll();
+  } catch (e) {
+    showToast('削除に失敗しました', 'error-toast');
+    return;
+  }
+  showToast('削除しました');
+  showTab('list');
+}
+
+// ══════════════════════════════════════════════════════════
+//  一覧レンダリング
+// ══════════════════════════════════════════════════════════
+function renderList() {
+  var container = document.getElementById('records-container');
+  document.getElementById('record-count').textContent = records.length + ' 件（全員分）';
+
+  if (!records.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>まだ記録がありません。<br>「新規」ボタンから入力してください。</p></div>';
+    return;
+  }
+
+  var basicChecks = ['greet','appear','clean','kokoro','credo'];
+  var rows = records.map(function(r) {
+    var pills = basicChecks.map(function(k) {
+      return '<span class="pill' + (r[k] ? '' : ' miss') + '">' + CHECK_LABELS[k] + '</span>';
+    }).join('');
+    var count = CHECKS.filter(function(k){ return !!r[k]; }).length;
+    return '<tr onclick="editRecord(\'' + r.id + '\')">' +
+      '<td>' + (r.date || '─') + '</td>' +
+      '<td>' + (r.companion || '─') + '</td>' +
+      '<td><span class="author-tag">📝 ' + (r.author || '不明') + '</span></td>' +
+      '<td><div class="check-pills">' + pills + '</div></td>' +
+      '<td style="text-align:center;font-weight:600">' + count + '<span style="color:var(--gray);font-weight:400;font-size:0.78rem"> / ' + CHECKS.length + '</span></td>' +
+      '</tr>';
+  }).join('');
+
+  container.innerHTML =
+    '<div class="table-wrap">' +
+    '<table class="records-table">' +
+    '<thead><tr><th>日付</th><th>同行者</th><th>入力者</th><th>基本行動</th><th>達成数</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody>' +
+    '</table></div>';
+}
+
+// ══════════════════════════════════════════════════════════
+//  CSV出力
+// ══════════════════════════════════════════════════════════
+function exportCSV() {
+  if (!records.length) { showToast('エクスポートするデータがありません', 'error-toast'); return; }
+  var headers = ['日付','同行者','入力者'].concat(CHECKS.map(function(k){ return CHECK_LABELS[k]; })).concat(['指導内容','引継ぎ事項','担当者']);
+  var rows = records.map(function(r) {
+    return ['date','companion','author'].concat(CHECKS).concat(['guidance','handover','staff']).map(function(k) {
+      var v = k === 'date' ? r.date : (CHECKS.indexOf(k) !== -1 ? (r[k] ? '✓' : '') : r[k]);
+      return '"' + (v || '').toString().replace(/"/g, '""') + '"';
+    }).join(',');
+  });
+  var csv = '\uFEFF' + [headers.join(',')].concat(rows).join('\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = '指導記録_' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+  showToast('CSVをダウンロードしました');
+}
+
+// ══════════════════════════════════════════════════════════
+//  モーダル
+// ══════════════════════════════════════════════════════════
+function openModal(n) { document.getElementById('modal-' + n).classList.add('open'); }
+function closeModal(n) { document.getElementById('modal-' + n).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(function(o) {
+  o.addEventListener('click', function(e) { if (e.target === o) o.classList.remove('open'); });
+});
+
+// ══════════════════════════════════════════════════════════
+//  ユーティリティ
+// ══════════════════════════════════════════════════════════
+function showToast(msg, type) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (type || 'success');
+  setTimeout(function(){ t.className = 'toast'; }, 2800);
+}
+function showError(id, msg) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'error-bar' + (msg ? ' show' : '');
+}
+
+// ══════════════════════════════════════════════════════════
+//  初期化
+// ══════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', function() {
+  if (currentUser) {
+    document.getElementById('username-input').value = currentUser;
+    document.getElementById('display-username').textContent = currentUser;
+    loadRecords();
+  } else {
+    document.getElementById('setup-overlay').classList.add('open');
+  }
+});
+</script>
+</body>
+</html>
